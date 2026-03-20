@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Video Upload + Playlist + Edge Canvas</title>
+    <style>
+        @import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Orbitron:wght@500;700&display=swap");
+
+        :root {
+            --bg: #070b16;
+            --surface: rgba(11, 17, 35, 0.82);
+            --surface-strong: rgba(8, 12, 24, 0.94);
+            --ink: #dbe7ff;
+            --muted: #8fa0c7;
+            --line: rgba(125, 166, 255, 0.22);
+            --accent: #35f2ff;
+            --accent-soft: rgba(53, 242, 255, 0.14);
+            --ok: #78ffc4;
+            --violet: #8e7bff;
+            --rose: #ff6ad5;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Chakra Petch", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--ink);
+            background:
+                radial-gradient(85rem 55rem at -10% -10%, rgba(142, 123, 255, 0.38) 0%, transparent 45%),
+                radial-gradient(85rem 50rem at 110% -10%, rgba(53, 242, 255, 0.35) 0%, transparent 45%),
+                radial-gradient(70rem 40rem at 50% 110%, rgba(255, 106, 213, 0.26) 0%, transparent 42%),
+                var(--bg);
+            min-height: 100vh;
+            padding: 24px 18px;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before,
+        body::after {
+            content: "";
+            position: fixed;
+            inset: auto;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(45px);
+            opacity: 0.75;
+            animation: floatPulse 7s ease-in-out infinite alternate;
+        }
+
+        body::before {
+            width: 260px;
+            height: 260px;
+            left: -70px;
+            top: 9%;
+            background: rgba(53, 242, 255, 0.42);
+        }
+
+        body::after {
+            width: 320px;
+            height: 320px;
+            right: -95px;
+            bottom: 7%;
+            background: rgba(142, 123, 255, 0.38);
+        }
+
+        .page {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            gap: 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .head {
+            background:
+                linear-gradient(140deg, rgba(53, 242, 255, 0.08), transparent 40%),
+                linear-gradient(325deg, rgba(142, 123, 255, 0.13), transparent 45%),
+                var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow:
+                inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+                0 24px 50px rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.65rem;
+            font-family: "Orbitron", "Chakra Petch", sans-serif;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #ebf3ff;
+            text-shadow: 0 0 16px rgba(53, 242, 255, 0.35);
+        }
+
+        .subtitle {
+            margin: 8px 0 0;
+            color: var(--muted);
+            line-height: 1.45;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 320px minmax(0, 1fr);
+            gap: 16px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            box-shadow:
+                inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+                0 16px 34px rgba(3, 7, 18, 0.55);
+            padding: 16px;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent 0,
+                transparent 9px,
+                rgba(125, 166, 255, 0.04) 10px,
+                transparent 11px
+            );
+            pointer-events: none;
+            opacity: 0.45;
+        }
+
+        .playlist-panel {
+            display: grid;
+            grid-template-rows: auto auto 1fr;
+            gap: 14px;
+        }
+
+        .label {
+            font-weight: 600;
+            color: var(--accent);
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            font-size: 0.88rem;
+        }
+
+        .hint {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 0.92rem;
+            line-height: 1.4;
+        }
+
+        .uploader {
+            border: 1px dashed rgba(125, 166, 255, 0.5);
+            border-radius: 12px;
+            background: linear-gradient(160deg, rgba(53, 242, 255, 0.06), rgba(142, 123, 255, 0.06));
+            padding: 14px;
+            display: grid;
+            gap: 10px;
+        }
+
+        #videoFile {
+            width: 100%;
+            border: 1px solid rgba(125, 166, 255, 0.35);
+            border-radius: 10px;
+            padding: 10px;
+            background: rgba(6, 10, 20, 0.75);
+            color: var(--ink);
+        }
+
+        .playlist {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            max-height: 420px;
+            overflow: auto;
+            display: grid;
+            gap: 8px;
+        }
+
+        .playlist-item {
+            border: 1px solid rgba(125, 166, 255, 0.2);
+            border-radius: 10px;
+            padding: 10px;
+            background: rgba(8, 13, 28, 0.72);
+            display: grid;
+            gap: 6px;
+            transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+        }
+
+        .playlist-item:hover {
+            transform: translateY(-2px);
+            border-color: rgba(53, 242, 255, 0.45);
+            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
+        }
+
+        .playlist-item.active {
+            border-color: rgba(53, 242, 255, 0.85);
+            background: var(--accent-soft);
+            box-shadow: 0 0 0 1px rgba(53, 242, 255, 0.28), 0 12px 28px rgba(0, 0, 0, 0.4);
+        }
+
+        .item-name {
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        .item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn {
+            border: 1px solid rgba(125, 166, 255, 0.35);
+            border-radius: 8px;
+            background: linear-gradient(180deg, rgba(26, 38, 74, 0.65), rgba(12, 18, 35, 0.75));
+            color: #e6f0ff;
+            padding: 6px 10px;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            border-color: rgba(53, 242, 255, 0.65);
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+        }
+
+        .btn.play {
+            border-color: rgba(53, 242, 255, 0.65);
+            color: #bdf9ff;
+            background: linear-gradient(180deg, rgba(53, 242, 255, 0.24), rgba(8, 18, 38, 0.9));
+        }
+
+        .preview-panel {
+            display: grid;
+            gap: 12px;
+        }
+
+        .media-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .panel {
+            display: grid;
+            gap: 8px;
+        }
+
+        video,
+        canvas {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            border-radius: 10px;
+            border: 1px solid rgba(125, 166, 255, 0.35);
+            background: #060c1a;
+            object-fit: cover;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 18px 30px rgba(0, 0, 0, 0.45);
+        }
+
+        .status-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            border-top: 1px solid var(--line);
+            padding-top: 12px;
+        }
+
+        .controls {
+            margin-left: auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .controls select,
+        .controls input[type="range"] {
+            accent-color: var(--accent);
+        }
+
+        .controls select {
+            border: 1px solid rgba(125, 166, 255, 0.35);
+            border-radius: 8px;
+            padding: 6px 8px;
+            background: rgba(8, 14, 30, 0.85);
+            color: var(--ink);
+        }
+
+        .controls input[type="range"] {
+            width: 130px;
+        }
+
+        .controls .meta {
+            white-space: nowrap;
+        }
+
+        .status {
+            font-weight: 600;
+            color: var(--ok);
+            text-shadow: 0 0 10px rgba(120, 255, 196, 0.3);
+        }
+
+        .meta {
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        @media (max-width: 1020px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+
+            .controls {
+                width: 100%;
+                margin-left: 0;
+                justify-content: flex-start;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .media-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @keyframes floatPulse {
+            from {
+                transform: translateY(0px);
+            }
+
+            to {
+                transform: translateY(14px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <section class="head">
+            <h1>Homework 5: Video Edge Detection</h1>
+            <p class="subtitle">
+                Sinh viên: Nguyễn Thiên Nhã Trân     MSSV: 23127272
+            </p>
+        </section>
+
+        <section class="layout">
+            <aside class="card playlist-panel">
+                <div>
+                    <span class="label">Upload Video</span>
+                </div>
+
+                <div class="uploader">
+                    <input id="videoFile" type="file" accept="video/*" multiple />
+                    <button id="clearAllBtn" class="btn" type="button">Xóa playlist local</button>
+                </div>
+
+                <ul id="videoList" class="playlist"></ul>
+            </aside>
+
+            <section class="card preview-panel">
+                <div class="media-row">
+                    <div class="panel">
+                        <span class="label">Video gốc</span>
+                        <video id="sourceVideo" controls muted preload="metadata"></video>
+                    </div>
+
+                    <div class="panel">
+                        <span class="label">Canvas biên cạnh</span>
+                        <canvas id="edgeCanvas" width="640" height="360"></canvas>
+                    </div>
+                </div>
+
+                <div class="status-bar">
+                    <span id="status" class="status">Sẵn sàng</span>
+                    <span id="meta" class="meta">0 video trong playlist</span>
+                    <div class="controls">
+                        <label class="meta" for="edgeMethod">Edge:</label>
+                        <select id="edgeMethod">
+                            <option value="simple">Simple Gradient</option>
+                            <option value="sobel">Sobel</option>
+                            <option value="prewitt">Prewitt</option>
+                            <option value="laplacian">Laplacian</option>
+                        </select>
+                        <label class="meta" for="thresholdRange">Threshold:</label>
+                        <input id="thresholdRange" type="range" min="5" max="120" value="28" />
+                        <span id="thresholdValue" class="meta">28</span>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+    <script src="player.js"></script>
+</body>
+</html>
